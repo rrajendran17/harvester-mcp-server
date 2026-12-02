@@ -62,6 +62,62 @@ Each tool is exposed through the MCP protocol and can be invoked by the Rancher 
 | `createVirtualMachine`        | Creates a VirtualMachine from an existing image                                    |
 | `createVirtualMachinePlan`    | Returns the manifest that would be submitted to create a VirtualMachine, without creating it |
 | `listClusters`                | Lists the clusters the server can access (direct clusters and Harvester clusters imported into Rancher) |
+| `getVirtualMachine`           | Gets one VirtualMachine by namespace and name                                      |
+| `getVirtualMachineNetwork`    | Gets one VM network (NetworkAttachmentDefinition); accepts `<namespace>/<name>` as in a VM's `multus.networkName` |
+| `listSkills`                  | Lists the troubleshooting skills                                                   |
+| `getSkill`                    | Returns a troubleshooting skill (procedure, tools, supporting files)               |
+| `getSkillFile`                | Returns a supporting file of a skill                                               |
+
+## Troubleshooting Skills
+
+The server ships troubleshooting **skills**: step-by-step procedures that tell an
+AI agent how to diagnose a class of problem with the tools above. Any MCP client
+can use them; the knowledge lives with the server, not in each agent.
+
+| Skill | Use for |
+|---|---|
+| `vm-no-ip-address` | An interface of a VM gets no IP address: follows that interface to its VM network (DHCP `auto` vs static `manual`), then the cluster network, then the guest OS |
+| `vm-network-connectivity` | A VM cannot reach another VM, its gateway or an external address |
+| `cluster-network-health` | ClusterNetworks, VM networks and node coverage overview |
+| `vm-not-running` | A VM does not start or is stuck (unschedulable, volume errors, CrashLoopBackOff) |
+| `volume-health` | PVC and Longhorn volume health (pending, degraded, faulted, unschedulable replicas) |
+
+They are exposed in two ways:
+
+- **Tools** (`listSkills`, `getSkill`, `getSkillFile`): work in every MCP client.
+  The agent lists the skills, loads the matching one and follows it. The Rancher
+  AI agent is told to do this in `aiagentconfig.yaml`.
+- **MCP prompts**: one prompt per skill, with arguments such as `vm`, `namespace`
+  and `interface`, for clients that let the user start a prompt.
+
+Skills are read-only and only use read-only tools, so they are available with
+`--read-only`.
+
+### Adding a skill
+
+Create `pkg/skills/library/<name>/SKILL.md`:
+
+```markdown
+---
+name: <name>
+description: When to use this skill (shown in listSkills and used by agents to choose).
+tags: [network, dhcp]
+tools: [getVirtualMachine, getVirtualMachineNetwork]   # tools the procedure uses
+arguments:                                           # optional, for the MCP prompt
+  - name: vm
+    description: Name of the virtual machine
+    required: true
+---
+
+# Procedure
+1. ...
+```
+
+Supporting files (e.g. `references/commands.md`) can be placed next to it and are
+read with `getSkillFile`. Write numbered steps that name the tool to call, the
+exact fields to read and how to interpret their values, and where to stop.
+`go test ./pkg/...` checks that every skill parses and that every tool it lists
+exists in read-only mode.
 
 ## Cluster Access
 

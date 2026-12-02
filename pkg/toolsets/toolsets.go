@@ -3,6 +3,8 @@ package toolsets
 import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/harvester/harvester-mcp-server/pkg/client"
+	"github.com/harvester/harvester-mcp-server/pkg/skills"
+	"github.com/harvester/harvester-mcp-server/pkg/toolsets/troubleshooting"
 	"github.com/harvester/harvester-mcp-server/pkg/toolsets/virtualization"
 )
 
@@ -21,5 +23,7 @@ func AddAllTools(client *client.Client, mcpServer *mcp.Server, readOnly bool) {
 func allToolSets(client *client.Client, readOnly bool) []toolsAdder {
 	return []toolsAdder{
 		virtualization.NewTools(client, readOnly),
+		// Skills are read-only and are registered in read-only mode too.
+		troubleshooting.NewTools(skills.MustBuiltin()),
 	}
 }

@@ -63,6 +63,29 @@ Use this when the user wants an overview of their virtual machines.`},
 		t.listVirtualMachines)
 
 	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "getVirtualMachine",
+		Meta: map[string]any{
+			toolsSetAnn: toolsSet,
+		},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Description: `Gets one VirtualMachine on a Harvester / SUSE Virtualization cluster by namespace and name.
+Returns its spec (networks, interfaces, volumes, run strategy) and status (printable status, conditions).
+Prefer this over listVirtualMachines when the VM is known.`},
+		t.getVirtualMachine)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "getVirtualMachineNetwork",
+		Meta: map[string]any{
+			toolsSetAnn: toolsSet,
+		},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Description: `Gets one VM network (NetworkAttachmentDefinition) on a Harvester / SUSE Virtualization cluster.
+Returns spec.config (type, bridge, VLAN ID) and the network.harvesterhci.io/route annotation (mode, CIDR, gateway, connectivity).
+"name" may be given as "<namespace>/<name>", exactly as in a VM's spec.template.spec.networks[].multus.networkName.
+Prefer this over listVirtualMachineNetworks when the network is known.`},
+		t.getVirtualMachineNetwork)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
 		Name: "listVirtualMachineImages",
 		Meta: map[string]any{
 			toolsSetAnn: toolsSet,
