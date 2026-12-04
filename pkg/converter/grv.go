@@ -135,6 +135,8 @@ var K8sKindsToGVRs = map[string]schema.GroupVersionResource{
 	"virtualmachineimage":         {Group: "harvesterhci.io", Version: "v1beta1", Resource: "virtualmachineimages"},
 	"networkattachmentdefinition": {Group: "k8s.cni.cncf.io", Version: "v1", Resource: "network-attachment-definitions"},
 	"clusternetwork":              {Group: "network.harvesterhci.io", Version: "v1beta1", Resource: "clusternetworks"},
+	"vlanconfig":                  {Group: "network.harvesterhci.io", Version: "v1beta1", Resource: "vlanconfigs"},
+	"vlanstatus":                  {Group: "network.harvesterhci.io", Version: "v1beta1", Resource: "vlanstatuses"},
 	"longhornvolume":              {Group: "longhorn.io", Version: "v1beta2", Resource: "volumes"},
 
 	// --- RANCHER FLEET Resources (Group: "fleet.cattle.io") ---

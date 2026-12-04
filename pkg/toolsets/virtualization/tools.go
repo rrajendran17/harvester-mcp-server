@@ -5,6 +5,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/harvester/harvester-mcp-server/pkg/client"
+	"github.com/harvester/harvester-mcp-server/pkg/skills"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
@@ -27,6 +28,7 @@ type toolsClient interface {
 // Tools contains tools for accessing provisioning information.
 type Tools struct {
 	client   toolsClient
+	skills   *skills.Library
 	ReadOnly bool
 }
 
@@ -34,6 +36,7 @@ type Tools struct {
 func NewTools(client toolsClient, readOnly bool) *Tools {
 	return &Tools{
 		client:   client,
+		skills:   skills.MustBuiltin(),
 		ReadOnly: readOnly,
 	}
 }
@@ -100,6 +103,8 @@ In a Harvester cluster, nodes and hosts refer to the same physical or virtual ma
 Use this when the user wants an overview of the cluster hosts or needs to check node health and capacity.`},
 		t.listNodes)
 
+	t.addTroubleshootingTools(mcpServer)
+
 	mcp.AddTool(mcpServer, &mcp.Tool{
 		Name: "inspectVolume",
 		Meta: map[string]any{
@@ -142,4 +147,67 @@ Returns the full JSON manifest that would be submitted without actually creating
 Only used for displaying the resource when using human validation.`},
 			t.createVirtualMachinePlan)
 	}
+}
+
+// addTroubleshootingTools registers the read-only tools used by the troubleshooting skills,
+// and the skill tools themselves. They are in the virtualization toolset so that the
+// Rancher AI agent configured with "toolSet: virtualization" can use them.
+func (t *Tools) addTroubleshootingTools(mcpServer *mcp.Server) {
+	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
+	meta := map[string]any{toolsSetAnn: toolsSet}
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "listSkills",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Lists the troubleshooting skills: step-by-step procedures for diagnosing problems on a
+Harvester / SUSE Virtualization cluster, such as a VM interface that gets no IP address.
+Call this when the user reports a problem, pick the skill that matches, and load it with getSkill.`},
+		t.listSkills)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "getSkill",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Returns a troubleshooting skill: the procedure to follow and the tools it uses.
+Follow the procedure step by step with the other tools before drawing conclusions.`},
+		t.getSkill)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "getVirtualMachine",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Gets one VirtualMachine on a Harvester / SUSE Virtualization cluster by namespace and name.
+Returns its spec (interfaces with MAC address and binding, networks, cloud-init volumes, run strategy) and status (printable status, conditions).
+Prefer this over listVirtualMachines when the VM is known.`},
+		t.getVirtualMachine)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "getVirtualMachineInstance",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Gets the running instance (VirtualMachineInstance) of a VM on a Harvester / SUSE Virtualization cluster by namespace and name.
+Returns status.interfaces (per interface: name, MAC, IP addresses, guest interface name, infoSource), status.nodeName (the node running the VM),
+the phase and conditions such as AgentConnected (QEMU guest agent). Not found means the VM is not running.
+Use this to see which IP address the guest reports and on which node the VM runs.`},
+		t.getVirtualMachineInstance)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "getVirtualMachineNetwork",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Gets one VM network (NetworkAttachmentDefinition) on a Harvester / SUSE Virtualization cluster.
+Returns spec.config (type, bridge, VLAN ID), its labels (cluster network, ready) and the network.harvesterhci.io/route annotation (mode, CIDR, gateway, connectivity).
+"name" may be given as "<namespace>/<name>", exactly as in a VM's spec.template.spec.networks[].multus.networkName.
+Prefer this over listVirtualMachineNetworks when the network is known.`},
+		t.getVirtualMachineNetwork)
+
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name:        "listVlanStatuses",
+		Meta:        meta,
+		Annotations: readOnly,
+		Description: `Lists VlanStatus resources on a Harvester / SUSE Virtualization cluster, optionally for one ClusterNetwork.
+There is one VlanStatus per node covered by a VlanConfig; it shows the node, the VlanConfig, the uplink link monitor, the VLANs set up and a ready condition.
+Use this to check whether the node running a VM has its ClusterNetwork bridge and uplink set up. The mgmt ClusterNetwork has no VlanStatus.`},
+		t.listVlanStatuses)
 }

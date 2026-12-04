@@ -25,6 +25,10 @@ This Model Context Protocol (MCP) server provides a secure bridge between the Ra
 - **`pkg/toolsets/virtualization/`** - Harvester / SUSE Virtualization tools
   - `toolsets.go` - Central registry for tool collections
   - VM, image, volume, network, and node operations
+  - Troubleshooting tools and the skill tools (`listSkills`, `getSkill`)
+
+- **`pkg/skills/`** - Troubleshooting skills (playbooks) embedded in the server
+  - `library/<skill>/SKILL.md` - YAML frontmatter (name, description, tags, tools) followed by the procedure
 
 - **`pkg/response/`** - Response formatting utilities
   - Structured text and content generation for MCP responses
@@ -58,9 +62,29 @@ Each tool is exposed through the MCP protocol and can be invoked by the Rancher 
 | `listClusterNetworks`         | Lists ClusterNetwork resources on a Harvester / SUSE Virtualization cluster        |
 | `listNodes`                   | Lists nodes (hosts) on a Harvester / SUSE Virtualization cluster                   |
 | `inspectVolume`               | Inspects a storage volume (PersistentVolumeClaim), including Longhorn details when applicable |
+| `listSkills`                  | Lists the troubleshooting skills (step-by-step diagnosis procedures)               |
+| `getSkill`                    | Returns one troubleshooting skill: the procedure and the tools it uses             |
+| `getVirtualMachine`           | Gets one VirtualMachine by namespace and name                                      |
+| `getVirtualMachineInstance`   | Gets the running instance (VMI) of a VM: interface IPs, node, guest agent status   |
+| `getVirtualMachineNetwork`    | Gets one VM network (NetworkAttachmentDefinition), accepts `<namespace>/<name>`    |
+| `listVlanStatuses`            | Lists per-node VlanStatus resources, optionally for one ClusterNetwork             |
 | `createVirtualMachineImage`   | Creates a VirtualMachineImage resource by downloading from a URL                   |
 | `createVirtualMachine`        | Creates a VirtualMachine from an existing image                                    |
 | `createVirtualMachinePlan`    | Returns the manifest that would be submitted to create a VirtualMachine, without creating it |
+
+### Troubleshooting Skills
+
+Skills are markdown procedures served by the MCP server, so any MCP client, including the
+Rancher AI agent, can follow them. The agent calls `listSkills`, loads the matching skill with
+`getSkill` and runs its steps with the read-only tools above. The troubleshooting tools are
+registered in read-only mode too, and belong to the `virtualization` toolset.
+
+| Skill              | Diagnoses                                                                            |
+|--------------------|--------------------------------------------------------------------------------------|
+| `vm-no-ip-address` | A VM interface without an IP address: guest agent, DHCP on the VLAN, static IP, VlanConfig on the VM's node, guest OS |
+
+To add a skill, create `pkg/skills/library/<name>/SKILL.md`. Every tool listed in its `tools`
+must be registered; `go test ./...` checks this.
 
 ## Configuration
 
